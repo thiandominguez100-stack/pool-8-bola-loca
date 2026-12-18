@@ -1,34 +1,39 @@
 # Pool 8 · Bola Loca
 
-Primera fase de un juego web de billar de ocho bolas, inspirado en la referencia visual compartida.
+Juego web de billar de ocho bolas. Esta rama incorpora la segunda iteración jugable, centrada en el golpe manual, el efecto de la bola blanca y una simulación de choques más consistente.
 
-## Cómo jugar
+## Cómo ejecutarlo
 
-1. Abre `index.html` en un navegador moderno.
-2. Mueve el cursor sobre la mesa para orientar el taco y la guía de dirección.
-3. Ajusta la potencia con el control inferior.
-4. Pulsa sobre la mesa o el botón **TIRAR**. También puedes usar la barra espaciadora.
-5. Si la blanca cae, pulsa en un lugar libre de la mesa para colocarla de nuevo.
-6. Usa **REINICIAR** o la tecla `R` para comenzar otra partida.
+1. Descarga el ZIP de esta rama o clona el repositorio.
+2. Abre `index.html` en Chrome, Edge o Firefox.
+3. No requiere npm, servidor local ni paquetes externos. Las fuentes tipográficas se cargan desde Google Fonts; el juego funciona con fuentes de sistema si no hay conexión.
 
-## Incluido en esta fase
+## Controles
 
-- Mesa de billar dibujada con Canvas y diseño adaptable.
-- Quince bolas de objetivo, bola blanca y seis troneras.
-- Movimiento, fricción, colisiones entre bolas y rebotes en las bandas.
-- Guía de puntería, taco, control de potencia y colocación de la bola blanca.
-- Turnos locales para dos jugadores, asignación de lisas/rayadas y condición básica de victoria con la bola 8.
+- **Apuntar:** mueve el cursor sobre la mesa.
+- **Cargar fuerza:** agarra el taco y arrástralo hacia atrás. La distancia recorrida limita la potencia. Suelta el botón del ratón para ejecutar el golpe.
+- **Punto de impacto:** arrastra el punto en el selector de la bola blanca. Arriba/abajo aplica efecto de avance/retroceso; izquierda/derecha aplica efecto lateral.
+- **Tiro alternativo:** el botón TIRAR o la barra espaciadora ejecutan un golpe de potencia media.
+- **Reiniciar:** botón REINICIAR o tecla R.
+- **Bola en mano:** después de una falta por blanca embocada, pulsa un lugar libre de la mesa para colocarla.
 
-## Limitaciones conocidas de la fase 1
+## Mejoras de esta fase
 
-- Es un modo local de dos jugadores en el mismo dispositivo; todavía no hay rival con IA ni multijugador en red.
-- Las reglas de faltas y las combinaciones reglamentarias de billar todavía son simplificadas.
-- Los efectos de sonido, animaciones avanzadas y opciones de personalización quedan para fases posteriores.
+- Colisiones de bolas con impulso normal y restitución, fricción tangencial y transferencia de giro.
+- Resolución en subpasos y corrección de solapamientos para estabilizar las agrupaciones.
+- Rebotes en bandas con restitución, pérdida de energía y respuesta al efecto lateral.
+- Selector visual de punto de impacto y ajuste de fuerza mediante arrastre físico del taco.
+- Taco que se retrae de manera visible durante la carga.
+- Predicción básica del primer contacto y de la trayectoria inicial de la bola objetivo.
+- Animación de cada bola al hundirse en una tronera, con profundidad, reducción de escala y desaparición gradual.
+- Diseño adaptable a pantallas pequeñas y soporte de puntero táctil.
 
 ## Archivos
 
-- `index.html`: estructura de la interfaz.
-- `styles.css`: diseño visual y adaptación a pantallas pequeñas.
-- `game.js`: renderizado, controles, físicas y reglas iniciales.
+- `index.html`: estructura y controles.
+- `styles.css`: interfaz adaptable.
+- `game.js`: renderizado Canvas, controles, simulación y reglas.
 
-No requiere instalación de paquetes ni herramientas de compilación.
+## Alcance y precisión
+
+La simulación es 2D vista desde arriba. Usa un modelo simplificado de bolas rígidas con impulso y fricción; los efectos son aproximaciones jugables, no una simulación tridimensional certificada de una mesa real. El multijugador en red y el rival con IA todavía no están incluidos.

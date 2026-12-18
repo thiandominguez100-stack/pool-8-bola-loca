@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101a2c">
-  <meta name="description" content="Pool 8 Bola Loca: una primera versión jugable de billar 8 bolas.">
+  <meta name="description" content="Pool 8 Bola Loca: billar de ocho bolas con físicas y control manual del taco.">
   <title>Pool 8 · Bola Loca</title>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -15,49 +15,61 @@
         <span class="brand-mark">8</span>
         <span class="brand-copy"><strong>POOL <i>8</i></strong><small>BOLA LOCA</small></span>
       </a>
-
       <section class="player-card active" id="playerOne" aria-label="Jugador uno">
         <div class="avatar avatar-one">E</div>
         <div class="player-meta"><strong>EMILY</strong><span id="playerOneGroup">SIN GRUPO</span></div>
         <div class="player-score" id="playerOneScore">0</div>
       </section>
-
       <div class="match-center">
         <span class="match-label">PARTIDA CLÁSICA</span>
         <div class="match-score"><b id="roundNumber">01</b><span>·</span><b>200</b></div>
         <span class="match-subtitle" id="turnLabel">TURNO DE EMILY</span>
       </div>
-
       <section class="player-card" id="playerTwo" aria-label="Jugador dos">
         <div class="avatar avatar-two">M</div>
         <div class="player-meta"><strong>MIKE</strong><span id="playerTwoGroup">SIN GRUPO</span></div>
         <div class="player-score" id="playerTwoScore">0</div>
       </section>
-
       <button class="icon-button menu-button" id="rulesButton" type="button" aria-label="Ver reglas" title="Reglas">?</button>
     </header>
 
     <section class="game-stage" aria-label="Mesa de billar">
       <div class="stage-topline"><span>THE GREEN ROOM</span><span class="live-dot">● EN JUEGO</span></div>
-      <canvas id="poolCanvas" width="1100" height="650" aria-label="Mesa de billar. Mueve el cursor para apuntar y pulsa para tirar."></canvas>
-      <div class="stage-bottomline"><span>8 BALL · POOL TABLE</span><span id="statusText">APUNTA Y REALIZA TU TIRO</span></div>
+      <canvas id="poolCanvas" width="1100" height="650" aria-label="Mesa de billar vista desde arriba. Mueve el cursor para apuntar; arrastra el taco hacia atrás y suéltalo para disparar."></canvas>
+      <div class="stage-bottomline"><span>8 BALL · TOP-DOWN PHYSICS</span><span id="statusText">APUNTA · TIRA DEL TACO HACIA ATRÁS</span></div>
     </section>
 
-    <section class="control-panel" aria-label="Controles de tiro">
-      <div class="power-control">
-        <div class="control-heading"><label for="powerRange">POTENCIA DEL TIRO</label><output id="powerValue" for="powerRange">62%</output></div>
-        <input id="powerRange" type="range" min="10" max="100" value="62" step="1">
-        <div class="power-scale"><span>SUAVE</span><span>FUERTE</span></div>
+    <section class="control-panel" aria-label="Controles avanzados del taco">
+      <div class="spin-control">
+        <div class="control-heading spin-heading">
+          <div><label for="spinCanvas">PUNTO DE IMPACTO</label><small>Arrastra el punto sobre la blanca</small></div>
+          <output id="spinLabel">CENTRO</output>
+        </div>
+        <canvas id="spinCanvas" width="164" height="164" aria-label="Selector de punto de impacto. Arrastra el punto para elegir efecto."></canvas>
+        <div class="spin-legend"><span>↖ EFECTO LATERAL</span><span>EFECTO DE GIRO ↗</span></div>
       </div>
-      <div class="action-controls">
-        <button class="secondary-button" id="resetButton" type="button"><span>↻</span> REINICIAR</button>
-        <button class="shoot-button" id="shootButton" type="button"><span class="shoot-icon">➤</span> TIRAR</button>
+
+      <div class="shot-control">
+        <div class="shot-head">
+          <div><span class="control-kicker">CARGA DEL TIRO</span><strong id="pullPowerValue">LISTO PARA APUNTAR</strong></div>
+          <span class="power-badge" id="powerPercent">0%</span>
+        </div>
+        <div class="power-meter" role="meter" aria-label="Potencia del tiro" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <span id="powerMeterFill"></span>
+          <i></i><i></i><i></i><i></i>
+        </div>
+        <p class="drag-instruction"><span class="drag-icon">↔</span> Mueve el cursor para apuntar. Agarra el taco y arrástralo hacia atrás para cargar fuerza. Suelta para golpear.</p>
+        <div class="action-controls">
+          <button class="secondary-button" id="resetButton" type="button"><span>↻</span> REINICIAR</button>
+          <button class="shoot-button" id="shootButton" type="button"><span class="shoot-icon">➤</span> TIRAR</button>
+        </div>
+        <div class="quick-tip">También puedes usar <kbd>ESPACIO</kbd> para un tiro de potencia media y <kbd>R</kbd> para reiniciar.</div>
       </div>
     </section>
 
     <footer class="footer-note">
-      <span><b>CONTROLES</b> · Mueve el cursor para apuntar · Pulsa la mesa o TIRAR para disparar</span>
-      <span>FASE 01 <i>·</i> BUILD JUGABLE</span>
+      <span><b>CONTROLES</b> · Apunta · Arrastra el taco hacia atrás · Elige el punto de golpeo</span>
+      <span>FASE 02 <i>·</i> FÍSICAS Y EFECTOS</span>
     </footer>
   </main>
 
@@ -65,16 +77,16 @@
     <form method="dialog">
       <button class="dialog-close" aria-label="Cerrar">×</button>
       <span class="eyebrow">POOL 8 · GUÍA RÁPIDA</span>
-      <h2>Reglas de la mesa</h2>
-      <p>Emboca las bolas de tu grupo: lisas (1–7) o rayadas (9–15). La bola 8 se juega al final.</p>
+      <h2>Domina el golpe</h2>
       <ul>
-        <li>Mueve el cursor para elegir la dirección.</li>
-        <li>Ajusta la potencia y pulsa <b>TIRAR</b> o la mesa.</li>
-        <li>Si embocas una bola de tu grupo, conservas el turno.</li>
-        <li>Si la blanca cae, el rival obtiene bola en mano.</li>
-        <li>Embocar la 8 antes de limpiar tu grupo significa perder.</li>
+        <li>Mueve el cursor por la mesa para apuntar.</li>
+        <li>Agarra el taco y arrástralo hacia atrás; cuanto más lo alejes, más fuerza acumulas. Suelta para disparar.</li>
+        <li>Arrastra el punto del selector para elegir golpe central, lateral, con efecto de avance o retroceso.</li>
+        <li>Las bolas chocan, transmiten movimiento, giran y rebotan en las bandas.</li>
+        <li>Cuando una bola entra en una tronera, verás cómo cae hacia el interior.</li>
+        <li>Si la blanca cae, colócala en un lugar libre de la mesa.</li>
       </ul>
-      <p class="dialog-hint">En esta fase el rival es automático solo en la interfaz; ambos turnos se juegan desde el mismo dispositivo.</p>
+      <p class="dialog-hint">El efecto lateral influye en los contactos con las bandas. El golpe alto/bajo se representa con efecto de avance o retroceso después del choque.</p>
       <button class="shoot-button dialog-ok" type="submit">ENTENDIDO</button>
     </form>
   </dialog>
