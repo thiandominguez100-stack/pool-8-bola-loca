@@ -177,11 +177,11 @@
     const x = ball.x;
     const y = ball.y;
     if (side === "left" || side === "right") {
-      return Math.abs(y - TABLE.top) < 34 || Math.abs(y - TABLE.bottom) < 34;
+      return Math.abs(y - TABLE.top) < 25 || Math.abs(y - TABLE.bottom) < 25;
     }
-    return Math.abs(x - TABLE.left) < 34 ||
-      Math.abs(x - TABLE.right) < 34 ||
-      Math.abs(x - MID_X) < 31;
+    return Math.abs(x - TABLE.left) < 25 ||
+      Math.abs(x - TABLE.right) < 25 ||
+      Math.abs(x - MID_X) < 24;
   }
 
   function pocketBall(ball, index) {
@@ -258,7 +258,7 @@
 
       let pocketed = false;
       for (const pocket of POCKETS) {
-        if (Math.hypot(ball.x - pocket.x, ball.y - pocket.y) < pocket.r - 1) {
+        if (Math.hypot(ball.x - pocket.x, ball.y - pocket.y) < pocket.r + BALL_R * 0.6) {
           pocketBall(ball, i);
           pocketed = true;
           break;
