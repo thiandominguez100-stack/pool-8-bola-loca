@@ -250,9 +250,11 @@
 
   function cueStickSegment() {
     const dir = getAimDirection();
+    const offsetX = state.strike.x * state.cueBall.r * 0.56;
+    const offsetY = state.strike.y * state.cueBall.r * 0.56;
     return {
-      a: { x: state.cueBall.x - dir.x * 18, y: state.cueBall.y - dir.y * 18 },
-      b: { x: state.cueBall.x - dir.x * 188, y: state.cueBall.y - dir.y * 188 }
+      a: { x: state.cueBall.x + offsetX - dir.x * 18, y: state.cueBall.y + offsetY - dir.y * 18 },
+      b: { x: state.cueBall.x + offsetX - dir.x * 188, y: state.cueBall.y + offsetY - dir.y * 188 }
     };
   }
 
@@ -489,7 +491,7 @@
       let caught = false;
       for (const pocket of POCKETS) {
         const distance = Math.hypot(ball.x - pocket.x, ball.y - pocket.y);
-        if (distance < pocket.r + ball.r * 0.28) {
+        if (distance < pocket.r + ball.r * 0.75) {
           pocketBall(ball, i, pocket);
           caught = true;
           break;
@@ -886,10 +888,12 @@
     const cue = state.cueBall;
     const pull = state.pull.distance;
     const gap = 17 + pull;
-    const startX = cue.x - dir.x * (192 + pull);
-    const startY = cue.y - dir.y * (192 + pull);
-    const tipX = cue.x - dir.x * (gap + 1);
-    const tipY = cue.y - dir.y * (gap + 1);
+    const offsetX = state.strike.x * cue.r * 0.56;
+    const offsetY = state.strike.y * cue.r * 0.56;
+    const startX = cue.x + offsetX - dir.x * (192 + pull);
+    const startY = cue.y + offsetY - dir.y * (192 + pull);
+    const tipX = cue.x + offsetX - dir.x * (gap + 1);
+    const tipY = cue.y + offsetY - dir.y * (gap + 1);
     const stick = ctx.createLinearGradient(startX, startY, tipX, tipY);
     stick.addColorStop(0, "#422719");
     stick.addColorStop(.16, "#d6a36a");
