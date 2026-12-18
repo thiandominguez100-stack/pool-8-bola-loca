@@ -30,13 +30,22 @@
         <div class="player-meta"><strong>MIKE</strong><span id="playerTwoGroup">SIN GRUPO</span></div>
         <div class="player-score" id="playerTwoScore">0</div>
       </section>
-      <button class="icon-button menu-button" id="rulesButton" type="button" aria-label="Ver reglas" title="Reglas">?</button>
+      <div class="header-actions">
+        <button class="icon-button sound-button" id="soundButton" type="button" aria-label="Silenciar sonidos" aria-pressed="true" title="Activar o desactivar sonido">♪</button>
+        <button class="icon-button menu-button" id="rulesButton" type="button" aria-label="Ver reglas" title="Reglas">?</button>
+      </div>
     </header>
 
     <section class="game-stage" aria-label="Mesa de billar">
       <div class="stage-topline"><span>THE GREEN ROOM</span><span class="live-dot">● EN JUEGO</span></div>
       <canvas id="poolCanvas" width="1100" height="650" aria-label="Mesa de billar vista desde arriba. Mueve el cursor para apuntar; arrastra el taco hacia atrás y suéltalo para disparar."></canvas>
-      <div class="stage-bottomline"><span>8 BALL · TOP-DOWN PHYSICS</span><span id="statusText">APUNTA · TIRA DEL TACO HACIA ATRÁS</span></div>
+      <div class="aim-legend" aria-label="Leyenda de trayectorias">
+        <span><i class="legend-line cue-line"></i> BLANCA</span>
+        <span><i class="legend-line ghost-line"></i> PUNTO DE CONTACTO</span>
+        <span><i class="legend-line target-line"></i> BOLA OBJETIVO</span>
+        <span class="sound-note" id="soundNote">SONIDO ACTIVADO</span>
+      </div>
+      <div class="stage-bottomline"><span>8 BALL · TRAYECTORIA PREDICTIVA</span><span id="statusText">APUNTA · TIRA DEL TACO HACIA ATRÁS</span></div>
     </section>
 
     <section class="control-panel" aria-label="Controles avanzados del taco">
@@ -69,7 +78,7 @@
 
     <footer class="footer-note">
       <span><b>CONTROLES</b> · Apunta · Arrastra el taco hacia atrás · Elige el punto de golpeo</span>
-      <span>FASE 02 <i>·</i> FÍSICAS Y EFECTOS</span>
+      <span>FASE 03 <i>·</i> PRECISIÓN Y REALISMO</span>
     </footer>
   </main>
 
