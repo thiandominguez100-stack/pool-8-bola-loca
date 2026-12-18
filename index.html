@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101a2c">
+  <meta name="description" content="Pool 8 Bola Loca: una primera versión jugable de billar 8 bolas.">
+  <title>Pool 8 · Bola Loca</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Pool 8 Bola Loca">
+        <span class="brand-mark">8</span>
+        <span class="brand-copy"><strong>POOL <i>8</i></strong><small>BOLA LOCA</small></span>
+      </a>
+
+      <section class="player-card active" id="playerOne" aria-label="Jugador uno">
+        <div class="avatar avatar-one">E</div>
+        <div class="player-meta"><strong>EMILY</strong><span id="playerOneGroup">SIN GRUPO</span></div>
+        <div class="player-score" id="playerOneScore">0</div>
+      </section>
+
+      <div class="match-center">
+        <span class="match-label">PARTIDA CLÁSICA</span>
+        <div class="match-score"><b id="roundNumber">01</b><span>·</span><b>200</b></div>
+        <span class="match-subtitle" id="turnLabel">TURNO DE EMILY</span>
+      </div>
+
+      <section class="player-card" id="playerTwo" aria-label="Jugador dos">
+        <div class="avatar avatar-two">M</div>
+        <div class="player-meta"><strong>MIKE</strong><span id="playerTwoGroup">SIN GRUPO</span></div>
+        <div class="player-score" id="playerTwoScore">0</div>
+      </section>
+
+      <button class="icon-button menu-button" id="rulesButton" type="button" aria-label="Ver reglas" title="Reglas">?</button>
+    </header>
+
+    <section class="game-stage" aria-label="Mesa de billar">
+      <div class="stage-topline"><span>THE GREEN ROOM</span><span class="live-dot">● EN JUEGO</span></div>
+      <canvas id="poolCanvas" width="1100" height="650" aria-label="Mesa de billar. Mueve el cursor para apuntar y pulsa para tirar."></canvas>
+      <div class="stage-bottomline"><span>8 BALL · POOL TABLE</span><span id="statusText">APUNTA Y REALIZA TU TIRO</span></div>
+    </section>
+
+    <section class="control-panel" aria-label="Controles de tiro">
+      <div class="power-control">
+        <div class="control-heading"><label for="powerRange">POTENCIA DEL TIRO</label><output id="powerValue" for="powerRange">62%</output></div>
+        <input id="powerRange" type="range" min="10" max="100" value="62" step="1">
+        <div class="power-scale"><span>SUAVE</span><span>FUERTE</span></div>
+      </div>
+      <div class="action-controls">
+        <button class="secondary-button" id="resetButton" type="button"><span>↻</span> REINICIAR</button>
+        <button class="shoot-button" id="shootButton" type="button"><span class="shoot-icon">➤</span> TIRAR</button>
+      </div>
+    </section>
+
+    <footer class="footer-note">
+      <span><b>CONTROLES</b> · Mueve el cursor para apuntar · Pulsa la mesa o TIRAR para disparar</span>
+      <span>FASE 01 <i>·</i> BUILD JUGABLE</span>
+    </footer>
+  </main>
+
+  <dialog id="rulesDialog" class="rules-dialog">
+    <form method="dialog">
+      <button class="dialog-close" aria-label="Cerrar">×</button>
+      <span class="eyebrow">POOL 8 · GUÍA RÁPIDA</span>
+      <h2>Reglas de la mesa</h2>
+      <p>Emboca las bolas de tu grupo: lisas (1–7) o rayadas (9–15). La bola 8 se juega al final.</p>
+      <ul>
+        <li>Mueve el cursor para elegir la dirección.</li>
+        <li>Ajusta la potencia y pulsa <b>TIRAR</b> o la mesa.</li>
+        <li>Si embocas una bola de tu grupo, conservas el turno.</li>
+        <li>Si la blanca cae, el rival obtiene bola en mano.</li>
+        <li>Embocar la 8 antes de limpiar tu grupo significa perder.</li>
+      </ul>
+      <p class="dialog-hint">En esta fase el rival es automático solo en la interfaz; ambos turnos se juegan desde el mismo dispositivo.</p>
+      <button class="shoot-button dialog-ok" type="submit">ENTENDIDO</button>
+    </form>
+  </dialog>
+
+  <dialog id="endDialog" class="rules-dialog end-dialog">
+    <form method="dialog">
+      <span class="eyebrow">FIN DE LA PARTIDA</span>
+      <h2 id="endTitle">¡Partida terminada!</h2>
+      <p id="endMessage"></p>
+      <button class="shoot-button dialog-ok" id="newGameButton" value="new-game">NUEVA PARTIDA</button>
+    </form>
+  </dialog>
+
+  <script src="game.js"></script>
+</body>
+</html>
