@@ -17,6 +17,8 @@
   const powerLabel = document.getElementById("pullPowerValue");
   const powerMeter = document.querySelector(".power-meter");
   const spinLabel = document.getElementById("spinLabel");
+  const soundButton = document.getElementById("soundButton");
+  const soundNote = document.getElementById("soundNote");
 
   const W = 1100;
   const H = 650;
@@ -45,8 +47,13 @@
     13: "#ef862b", 14: "#168b59", 15: "#7c293a"
   };
 
+  let soundEnabled = true;
+  let audioContext = null;
+  let lastCollisionSoundAt = 0;
+
   const state = {
     balls: [],
+    hitEffects: [],
     cueBall: null,
     fallingBalls: [],
     turn: 0,
@@ -65,8 +72,69 @@
     winner: null,
     lastFrame: 0,
     pocketEffects: [],
+    lastImpactEventAt: 0,
     status: "APUNTA · TIRA DEL TACO HACIA ATRÁS"
   };
+
+  function audioReady() {
+    if (!soundEnabled) return null;
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return null;
+    if (!audioContext) audioContext = new AudioContextClass();
+    if (audioContext.state === "suspended") audioContext.resume().catch(() => {});
+    return audioContext;
+  }
+
+  function playTone(frequency, duration, volume, wave, sweepTo) {
+    const audio = audioReady();
+    if (!audio) return;
+    const now = audio.currentTime;
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+    oscillator.type = wave || "sine";
+    oscillator.frequency.setValueAtTime(Math.max(25, frequency), now);
+    if (sweepTo) oscillator.frequency.exponentialRampToValueAtTime(Math.max(25, sweepTo), now + duration);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, volume), now + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    oscillator.connect(gain);
+    gain.connect(audio.destination);
+    oscillator.start(now);
+    oscillator.stop(now + duration + 0.015);
+  }
+
+  function recordImpact(x, y, strength, kind) {
+    const now = performance.now();
+    if (now - state.lastImpactEventAt < 45) return;
+    state.lastImpactEventAt = now;
+    state.hitEffects.push({
+      x, y, life: 1,
+      strength: Math.max(0.3, Math.min(1.5, strength)),
+      kind: kind || "ball"
+    });
+    if (state.hitEffects.length > 18) state.hitEffects.shift();
+
+    if (!soundEnabled || kind === "pocket") return;
+    if (kind === "rail") {
+      playTone(110 + Math.min(70, strength * 8), 0.075, 0.035, "triangle", 65);
+    } else {
+      if (now - lastCollisionSoundAt < 58) return;
+      lastCollisionSoundAt = now;
+      playTone(145 + Math.min(100, strength * 13), 0.052, 0.042, "sine", 72);
+    }
+  }
+
+  function playCueSound(power) {
+    playTone(165 + power * 0.8, 0.085, 0.045, "triangle", 52);
+  }
+
+  function playPocketSound(isCue) {
+    if (isCue) {
+      playTone(235, 0.16, 0.055, "sine", 48);
+      return;
+    }
+    playTone(360, 0.13, 0.04, "sine", 92);
+  }
 
   function makeBall(x, y, number, isCue) {
     return {
@@ -151,6 +219,8 @@
     state.gameOver = false;
     state.winner = null;
     state.pocketEffects = [];
+    state.hitEffects = [];
+    state.lastImpactEventAt = 0;
     setStatus("APUNTA · TIRA DEL TACO HACIA ATRÁS");
     resetPowerMeter();
     updateHud();
@@ -226,6 +296,7 @@
     state.cueBall.spinSide = state.strike.x * spinStrength;
     state.cueBall.spinFollow = -state.strike.y * spinStrength;
     state.cueBall.spinTriggered = false;
+    playCueSound(boundedPower);
 
     state.pocketedThisShot = [];
     state.scratchThisShot = false;
@@ -323,6 +394,8 @@
     else state.pocketedThisShot.push(ball);
     state.fallingBalls.push({ ball, pocket, progress: 0, duration: 23, startX: ball.x, startY: ball.y });
     state.pocketEffects.push({ x: pocket.x, y: pocket.y, life: 1, scale: 1 });
+    playPocketSound(ball.cue);
+    recordImpact(pocket.x, pocket.y, 0.45, "pocket");
   }
 
   function updateFallingBalls(dt) {
@@ -422,6 +495,7 @@
     if (relativeNormal >= 0) return true;
 
     const normalImpulse = -(1 + BALL_RESTITUTION) * relativeNormal / (1 / a.mass + 1 / b.mass);
+    if (normalImpulse > 0.55) recordImpact((a.x + b.x) / 2, (a.y + b.y) / 2, normalImpulse, "ball");
     a.vx -= normalImpulse * nx / a.mass;
     a.vy -= normalImpulse * ny / a.mass;
     b.vx += normalImpulse * nx / b.mass;
@@ -459,6 +533,7 @@
   }
 
   function applyRailCollision(ball, side) {
+    const incomingSpeed = Math.hypot(ball.vx, ball.vy);
     if (side === "left") {
       ball.x = TABLE.left + ball.r;
       ball.vx = Math.abs(ball.vx) * RAIL_RESTITUTION;
@@ -478,6 +553,7 @@
     }
     ball.omega *= 0.52;
     ball.spinSide *= 0.72;
+    if (incomingSpeed > 0.75) recordImpact(ball.x, ball.y, incomingSpeed, "rail");
   }
 
   function physicsSubstep(dt) {
@@ -506,9 +582,11 @@
 
       const speed = Math.hypot(ball.vx, ball.vy);
       if (speed > 0.12 && Math.abs(ball.spinSide) > 0.002) {
-        const curve = ball.spinSide * speed * 0.00135 * dt;
-        ball.vx += (-ball.vy / speed) * curve;
-        ball.vy += (ball.vx / speed) * curve;
+        const curve = ball.spinSide * speed * 0.0011 * dt;
+        const oldVx = ball.vx;
+        const oldVy = ball.vy;
+        ball.vx += (-oldVy / speed) * curve;
+        ball.vy += (oldVx / speed) * curve;
       }
 
       const rollFriction = Math.pow(0.9935, dt);
@@ -927,52 +1005,240 @@
     ctx.stroke();
   }
 
+  function tracePrediction(start, direction, ignoredBall, maxBounces, maxLength) {
+    const segments = [];
+    let origin = { x: start.x, y: start.y };
+    const length = Math.hypot(direction.x, direction.y) || 1;
+    let dir = { x: direction.x / length, y: direction.y / length };
+    let ignored = ignoredBall;
+
+    for (let bounce = 0; bounce <= maxBounces; bounce++) {
+      let bestDistance = maxLength;
+      let hitSide = null;
+      let hitBall = null;
+
+      if (dir.x > 0.00001) {
+        const d = (TABLE.right - BALL_R - origin.x) / dir.x;
+        if (d > 2 && d < bestDistance) { bestDistance = d; hitSide = "right"; }
+      } else if (dir.x < -0.00001) {
+        const d = (TABLE.left + BALL_R - origin.x) / dir.x;
+        if (d > 2 && d < bestDistance) { bestDistance = d; hitSide = "left"; }
+      }
+
+      if (dir.y > 0.00001) {
+        const d = (TABLE.bottom - BALL_R - origin.y) / dir.y;
+        if (d > 2 && d < bestDistance) { bestDistance = d; hitSide = "bottom"; }
+      } else if (dir.y < -0.00001) {
+        const d = (TABLE.top + BALL_R - origin.y) / dir.y;
+        if (d > 2 && d < bestDistance) { bestDistance = d; hitSide = "top"; }
+      }
+
+      for (const ball of state.balls) {
+        if (ball === ignored || ball.cue || ball.pocketed || (ball.cue && ball.inHand)) continue;
+        const rx = ball.x - origin.x;
+        const ry = ball.y - origin.y;
+        const along = rx * dir.x + ry * dir.y;
+        if (along <= 0 || along > bestDistance) continue;
+        const perpendicularSq = rx * rx + ry * ry - along * along;
+        const radius = BALL_R * 2;
+        if (perpendicularSq > radius * radius) continue;
+        const distance = along - Math.sqrt(Math.max(0, radius * radius - perpendicularSq));
+        if (distance > 2 && distance < bestDistance) {
+          bestDistance = distance;
+          hitBall = ball;
+          hitSide = null;
+        }
+      }
+
+      const finish = {
+        x: origin.x + dir.x * bestDistance,
+        y: origin.y + dir.y * bestDistance
+      };
+      const pocket = POCKETS.find(p => Math.hypot(finish.x - p.x, finish.y - p.y) < p.r + BALL_R * 0.72);
+      segments.push({ from: origin, to: finish, side: hitSide, ball: hitBall, pocket });
+
+      if (hitBall || pocket || !hitSide || bounce >= maxBounces) break;
+
+      if (hitSide === "left" || hitSide === "right") dir.x *= -1;
+      else dir.y *= -1;
+
+      origin = { x: finish.x + dir.x * 2, y: finish.y + dir.y * 2 };
+      ignored = null;
+    }
+    return segments;
+  }
+
+  function drawPredictionSegments(segments, color, width) {
+    if (!segments.length) return;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = width || 2;
+    ctx.setLineDash([6, 6]);
+    ctx.lineCap = "round";
+    for (const segment of segments) {
+      ctx.beginPath();
+      ctx.moveTo(segment.from.x, segment.from.y);
+      ctx.lineTo(segment.to.x, segment.to.y);
+      ctx.stroke();
+
+      if (segment.side) {
+        ctx.setLineDash([]);
+        ctx.globalAlpha = .8;
+        ctx.beginPath();
+        ctx.arc(segment.to.x, segment.to.y, 4, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.setLineDash([6, 6]);
+      }
+      if (segment.ball) {
+        ctx.setLineDash([]);
+        ctx.globalAlpha = .8;
+        ctx.beginPath();
+        ctx.arc(segment.to.x, segment.to.y, 4, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+      if (segment.pocket) {
+        ctx.setLineDash([]);
+        ctx.globalAlpha = .7;
+        ctx.beginPath();
+        ctx.arc(segment.pocket.x, segment.pocket.y, segment.pocket.r + 5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    const last = segments[segments.length - 1];
+    const dx = last.to.x - last.from.x;
+    const dy = last.to.y - last.from.y;
+    const len = Math.max(1, Math.hypot(dx, dy));
+    const ux = dx / len;
+    const uy = dy / len;
+    const tip = last.to;
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(tip.x, tip.y);
+    ctx.lineTo(tip.x - ux * 9 - uy * 4, tip.y - uy * 9 + ux * 4);
+    ctx.lineTo(tip.x - ux * 9 + uy * 4, tip.y - uy * 9 - ux * 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawGhostContact(x, y) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(111,220,194,.9)";
+    ctx.fillStyle = "rgba(80,214,180,.10)";
+    ctx.lineWidth = 1.8;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.arc(x, y, BALL_R, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(140,255,224,.95)";
+    ctx.fill();
+    ctx.restore();
+  }
+
   function drawAim() {
     if (state.shotInProgress || state.gameOver || state.cueBall.inHand || !state.balls.includes(state.cueBall)) return;
     const cue = state.cueBall;
     const dir = getAimDirection();
     const target = findFirstTarget(dir);
-    const length = target ? target.distance : 390;
-    const endX = cue.x + dir.x * length;
-    const endY = cue.y + dir.y * length;
 
     ctx.save();
-    ctx.setLineDash([7, 8]);
-    ctx.lineWidth = 1.7;
-    ctx.strokeStyle = "rgba(244,250,235,.82)";
-    ctx.beginPath();
-    ctx.moveTo(cue.x + dir.x * 14, cue.y + dir.y * 14);
-    ctx.lineTo(endX, endY);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle = "rgba(255,255,255,.9)";
-    ctx.beginPath();
-    ctx.arc(endX, endY, 3, 0, Math.PI * 2);
-    ctx.fill();
-
-    if (target) {
+    if (!target) {
+      const cuePath = tracePrediction(
+        { x: cue.x + dir.x * 14, y: cue.y + dir.y * 14 },
+        dir, cue, 1, 520
+      );
+      drawPredictionSegments(cuePath, "rgba(244,250,235,.86)", 1.7);
+    } else {
       const object = target.ball;
       const nx = object.x - cue.x;
       const ny = object.y - cue.y;
       const norm = Math.max(1, Math.hypot(nx, ny));
       const odx = nx / norm;
       const ody = ny / norm;
-      ctx.strokeStyle = "rgba(248,203,113,.72)";
-      ctx.lineWidth = 2;
-      ctx.setLineDash([5, 6]);
+
+      // White path: cue ball to the calculated collision point.
+      const ghostX = object.x - odx * (cue.r + object.r + .3);
+      const ghostY = object.y - ody * (cue.r + object.r + .3);
+      ctx.strokeStyle = "rgba(244,250,235,.86)";
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([7, 7]);
       ctx.beginPath();
-      ctx.moveTo(object.x + odx * 13, object.y + ody * 13);
-      ctx.lineTo(object.x + odx * 100, object.y + ody * 100);
+      ctx.moveTo(cue.x + dir.x * 14, cue.y + dir.y * 14);
+      ctx.lineTo(ghostX, ghostY);
       ctx.stroke();
       ctx.setLineDash([]);
-      ctx.strokeStyle = "rgba(255,232,179,.65)";
-      ctx.beginPath();
-      ctx.arc(object.x, object.y, object.r + 4, 0, Math.PI * 2);
-      ctx.stroke();
+
+      // Ghost ball marks the exact centre position needed for a full hit.
+      drawGhostContact(ghostX, ghostY);
+
+      // Amber path predicts the object ball's direction and first cushion / object contact.
+      const objectStart = {
+        x: object.x + odx * (object.r + 2),
+        y: object.y + ody * (object.r + 2)
+      };
+      const objectPath = tracePrediction(objectStart, { x: odx, y: ody }, object, 1, 520);
+      drawPredictionSegments(objectPath, "rgba(239,190,105,.9)", 2.1);
+
+      // A thin teal path shows the cue-ball's tangent path on a cut shot.
+      const projection = dir.x * odx + dir.y * ody;
+      const tangent = { x: dir.x - odx * projection, y: dir.y - ody * projection };
+      const tangentLength = Math.hypot(tangent.x, tangent.y);
+      if (tangentLength > .16) {
+        tangent.x /= tangentLength;
+        tangent.y /= tangentLength;
+        const cuePath = tracePrediction(
+          { x: ghostX + tangent.x * (BALL_R + 2), y: ghostY + tangent.y * (BALL_R + 2) },
+          tangent, cue, 0, 180
+        );
+        drawPredictionSegments(cuePath, "rgba(103,214,194,.72)", 1.35);
+      }
+
+      ctx.fillStyle = "rgba(245,248,236,.9)";
+      ctx.font = "800 9px Arial";
+      ctx.textAlign = "center";
+      ctx.fillText("CONTACTO", ghostX, ghostY - BALL_R - 9);
+      ctx.fillStyle = "rgba(255,225,168,.92)";
+      ctx.fillText("BOLA " + object.number, object.x, object.y - object.r - 13);
     }
 
     drawCueStick(dir);
     ctx.restore();
+  }
+
+  function drawHitEffects(dt) {
+    for (let i = state.hitEffects.length - 1; i >= 0; i--) {
+      const effect = state.hitEffects[i];
+      effect.life -= dt * (effect.kind === "rail" ? .075 : .095);
+      if (effect.life <= 0) {
+        state.hitEffects.splice(i, 1);
+        continue;
+      }
+      const radius = 3 + (1 - effect.life) * 13 * effect.strength;
+      ctx.save();
+      ctx.globalAlpha = effect.life * .62;
+      ctx.strokeStyle = effect.kind === "rail" ? "#f5c77a" : "#f8f4db";
+      ctx.lineWidth = 1 + effect.life * 1.3;
+      ctx.beginPath();
+      ctx.arc(effect.x, effect.y, radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = effect.kind === "rail" ? "rgba(255,204,120,.6)" : "rgba(255,255,255,.75)";
+      for (let spark = 0; spark < 4; spark++) {
+        const angle = spark * Math.PI / 2 + (1 - effect.life) * .7;
+        ctx.beginPath();
+        ctx.arc(effect.x + Math.cos(angle) * radius, effect.y + Math.sin(angle) * radius, 1.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   }
 
   function drawFallingBalls() {
@@ -1056,6 +1322,7 @@
     drawCueBallInHand();
     drawFallingBalls();
     drawPocketEffects(dt);
+    drawHitEffects(dt);
     drawTableLabel();
   }
 
@@ -1198,6 +1465,7 @@
   });
 
   canvas.addEventListener("pointerdown", event => {
+    audioReady();
     const point = pointerToTable(event);
     if (state.cueBall.inHand) {
       if (placeCueBall(point)) {
@@ -1214,6 +1482,19 @@
   canvas.addEventListener("pointercancel", releaseCuePull);
   canvas.addEventListener("lostpointercapture", () => {
     if (state.pull.active) releaseCuePull({ pointerId: state.pull.pointerId });
+  });
+
+  soundButton.addEventListener("click", () => {
+    soundEnabled = !soundEnabled;
+    soundButton.setAttribute("aria-pressed", soundEnabled ? "true" : "false");
+    soundButton.setAttribute("aria-label", soundEnabled ? "Silenciar sonidos" : "Activar sonidos");
+    soundButton.textContent = soundEnabled ? "♪" : "♫";
+    soundNote.textContent = soundEnabled ? "SONIDO ACTIVADO" : "SONIDO DESACTIVADO";
+    soundNote.style.color = soundEnabled ? "#5ed99b" : "#8796aa";
+    if (soundEnabled) {
+      audioReady();
+      playTone(520, 0.055, 0.025, "sine", 680);
+    }
   });
 
   shootButton.addEventListener("click", () => shoot(54));
