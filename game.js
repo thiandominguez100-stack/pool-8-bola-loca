@@ -17,6 +17,8 @@
   const powerLabel = document.getElementById("pullPowerValue");
   const powerMeter = document.querySelector(".power-meter");
   const spinLabel = document.getElementById("spinLabel");
+  const soundButton = document.getElementById("soundButton");
+  const soundNote = document.getElementById("soundNote");
 
   const W = 1100;
   const H = 650;
@@ -45,8 +47,13 @@
     13: "#ef862b", 14: "#168b59", 15: "#7c293a"
   };
 
+  let soundEnabled = true;
+  let audioContext = null;
+  let lastCollisionSoundAt = 0;
+
   const state = {
     balls: [],
+    hitEffects: [],
     cueBall: null,
     fallingBalls: [],
     turn: 0,
@@ -65,8 +72,69 @@
     winner: null,
     lastFrame: 0,
     pocketEffects: [],
+    lastImpactEventAt: 0,
     status: "APUNTA · TIRA DEL TACO HACIA ATRÁS"
   };
+
+  function audioReady() {
+    if (!soundEnabled) return null;
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return null;
+    if (!audioContext) audioContext = new AudioContextClass();
+    if (audioContext.state === "suspended") audioContext.resume().catch(() => {});
+    return audioContext;
+  }
+
+  function playTone(frequency, duration, volume, wave, sweepTo) {
+    const audio = audioReady();
+    if (!audio) return;
+    const now = audio.currentTime;
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+    oscillator.type = wave || "sine";
+    oscillator.frequency.setValueAtTime(Math.max(25, frequency), now);
+    if (sweepTo) oscillator.frequency.exponentialRampToValueAtTime(Math.max(25, sweepTo), now + duration);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, volume), now + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    oscillator.connect(gain);
+    gain.connect(audio.destination);
+    oscillator.start(now);
+    oscillator.stop(now + duration + 0.015);
+  }
+
+  function recordImpact(x, y, strength, kind) {
+    const now = performance.now();
+    if (now - state.lastImpactEventAt < 45) return;
+    state.lastImpactEventAt = now;
+    state.hitEffects.push({
+      x, y, life: 1,
+      strength: Math.max(0.3, Math.min(1.5, strength)),
+      kind: kind || "ball"
+    });
+    if (state.hitEffects.length > 18) state.hitEffects.shift();
+
+    if (!soundEnabled) return;
+    if (kind === "rail") {
+      playTone(110 + Math.min(70, strength * 8), 0.075, 0.035, "triangle", 65);
+    } else {
+      if (now - lastCollisionSoundAt < 58) return;
+      lastCollisionSoundAt = now;
+      playTone(145 + Math.min(100, strength * 13), 0.052, 0.042, "sine", 72);
+    }
+  }
+
+  function playCueSound(power) {
+    playTone(165 + power * 0.8, 0.085, 0.045, "triangle", 52);
+  }
+
+  function playPocketSound(isCue) {
+    if (isCue) {
+      playTone(235, 0.16, 0.055, "sine", 48);
+      return;
+    }
+    playTone(360, 0.13, 0.04, "sine", 92);
+  }
 
   function makeBall(x, y, number, isCue) {
     return {
@@ -151,6 +219,8 @@
     state.gameOver = false;
     state.winner = null;
     state.pocketEffects = [];
+    state.hitEffects = [];
+    state.lastImpactEventAt = 0;
     setStatus("APUNTA · TIRA DEL TACO HACIA ATRÁS");
     resetPowerMeter();
     updateHud();
@@ -226,6 +296,7 @@
     state.cueBall.spinSide = state.strike.x * spinStrength;
     state.cueBall.spinFollow = -state.strike.y * spinStrength;
     state.cueBall.spinTriggered = false;
+    playCueSound(boundedPower);
 
     state.pocketedThisShot = [];
     state.scratchThisShot = false;
@@ -323,6 +394,8 @@
     else state.pocketedThisShot.push(ball);
     state.fallingBalls.push({ ball, pocket, progress: 0, duration: 23, startX: ball.x, startY: ball.y });
     state.pocketEffects.push({ x: pocket.x, y: pocket.y, life: 1, scale: 1 });
+    playPocketSound(ball.cue);
+    recordImpact(pocket.x, pocket.y, 0.45, "pocket");
   }
 
   function updateFallingBalls(dt) {
@@ -422,6 +495,7 @@
     if (relativeNormal >= 0) return true;
 
     const normalImpulse = -(1 + BALL_RESTITUTION) * relativeNormal / (1 / a.mass + 1 / b.mass);
+    if (normalImpulse > 0.55) recordImpact((a.x + b.x) / 2, (a.y + b.y) / 2, normalImpulse, "ball");
     a.vx -= normalImpulse * nx / a.mass;
     a.vy -= normalImpulse * ny / a.mass;
     b.vx += normalImpulse * nx / b.mass;
@@ -459,6 +533,7 @@
   }
 
   function applyRailCollision(ball, side) {
+    const incomingSpeed = Math.hypot(ball.vx, ball.vy);
     if (side === "left") {
       ball.x = TABLE.left + ball.r;
       ball.vx = Math.abs(ball.vx) * RAIL_RESTITUTION;
@@ -478,6 +553,7 @@
     }
     ball.omega *= 0.52;
     ball.spinSide *= 0.72;
+    if (incomingSpeed > 0.75) recordImpact(ball.x, ball.y, incomingSpeed, "rail");
   }
 
   function physicsSubstep(dt) {
@@ -506,9 +582,11 @@
 
       const speed = Math.hypot(ball.vx, ball.vy);
       if (speed > 0.12 && Math.abs(ball.spinSide) > 0.002) {
-        const curve = ball.spinSide * speed * 0.00135 * dt;
-        ball.vx += (-ball.vy / speed) * curve;
-        ball.vy += (ball.vx / speed) * curve;
+        const curve = ball.spinSide * speed * 0.0011 * dt;
+        const oldVx = ball.vx;
+        const oldVy = ball.vy;
+        ball.vx += (-oldVy / speed) * curve;
+        ball.vy += (oldVx / speed) * curve;
       }
 
       const rollFriction = Math.pow(0.9935, dt);
