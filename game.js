@@ -35,6 +35,8 @@
     13: "#ef862b", 14: "#168b59", 15: "#7c293a"
   };
 
+  let justPlacedCueBall = false;
+
   const state = {
     balls: [],
     cueBall: null,
@@ -238,7 +240,7 @@
       setStatus("¡BUENA! CONSERVAS EL TURNO");
     } else {
       state.turn = 1 - shooter;
-      setStatus(sunk.length ? "CAMBIO DE TURNO" : "SIN BOLA EMBocADA · CAMBIO DE TURNO");
+      setStatus(sunk.length ? "CAMBIO DE TURNO" : "SIN BOLA EMBOCADA · CAMBIO DE TURNO");
     }
 
     updateHud();
@@ -250,6 +252,7 @@
 
     for (let i = state.balls.length - 1; i >= 0; i--) {
       const ball = state.balls[i];
+      if (ball.cue && ball.inHand) continue;
       ball.x += ball.vx * step;
       ball.y += ball.vy * step;
 
@@ -296,6 +299,7 @@
       const a = state.balls[i];
       for (let j = i + 1; j < state.balls.length; j++) {
         const b = state.balls[j];
+        if ((a.cue && a.inHand) || (b.cue && b.inHand)) continue;
         let dx = b.x - a.x;
         let dy = b.y - a.y;
         let distance = Math.hypot(dx, dy);
@@ -325,7 +329,7 @@
       }
     }
 
-    const moving = state.balls.some(ball => Math.hypot(ball.vx, ball.vy) > 0.08);
+    const moving = state.balls.some(ball => !(ball.cue && ball.inHand) && Math.hypot(ball.vx, ball.vy) > 0.08);
     if (!moving) {
       state.balls.forEach(ball => { ball.vx = 0; ball.vy = 0; });
       resolveShot();
@@ -722,7 +726,7 @@
     drawBackground();
     drawTable();
     drawAim();
-    state.balls.forEach(ball => drawBall(ball, false));
+    state.balls.forEach(ball => { if (!(ball.cue && ball.inHand)) drawBall(ball, false); });
 
     if (state.cueBall.inHand) {
       const preview = state.placePreview;
@@ -779,12 +783,14 @@
     const point = pointerToTable(event);
     if (state.cueBall.inHand) {
       placeCueBall(point);
+      justPlacedCueBall = true;
     } else {
       state.aimPoint = point;
     }
   });
 
   canvas.addEventListener("click", event => {
+    if (justPlacedCueBall) { justPlacedCueBall = false; return; }
     if (state.cueBall.inHand) return;
     shoot();
   });
