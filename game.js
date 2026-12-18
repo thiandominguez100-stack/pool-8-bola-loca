@@ -114,7 +114,7 @@
     });
     if (state.hitEffects.length > 18) state.hitEffects.shift();
 
-    if (!soundEnabled) return;
+    if (!soundEnabled || kind === "pocket") return;
     if (kind === "rail") {
       playTone(110 + Math.min(70, strength * 8), 0.075, 0.035, "triangle", 65);
     } else {
@@ -1465,6 +1465,7 @@
   });
 
   canvas.addEventListener("pointerdown", event => {
+    audioReady();
     const point = pointerToTable(event);
     if (state.cueBall.inHand) {
       if (placeCueBall(point)) {
@@ -1481,6 +1482,19 @@
   canvas.addEventListener("pointercancel", releaseCuePull);
   canvas.addEventListener("lostpointercapture", () => {
     if (state.pull.active) releaseCuePull({ pointerId: state.pull.pointerId });
+  });
+
+  soundButton.addEventListener("click", () => {
+    soundEnabled = !soundEnabled;
+    soundButton.setAttribute("aria-pressed", soundEnabled ? "true" : "false");
+    soundButton.setAttribute("aria-label", soundEnabled ? "Silenciar sonidos" : "Activar sonidos");
+    soundButton.textContent = soundEnabled ? "♪" : "♫";
+    soundNote.textContent = soundEnabled ? "SONIDO ACTIVADO" : "SONIDO DESACTIVADO";
+    soundNote.style.color = soundEnabled ? "#5ed99b" : "#8796aa";
+    if (soundEnabled) {
+      audioReady();
+      playTone(520, 0.055, 0.025, "sine", 680);
+    }
   });
 
   shootButton.addEventListener("click", () => shoot(54));
